@@ -1,7 +1,10 @@
 import type { Stream, ProviderContext } from "../types";
 import { safeUrl, fileType } from "./common";
 import { isOfficialWatch, officialStreams, seedStreams } from "./openFilms";
+import { indianFilm, indianStreams } from "./indianFilms";
 export const getStream = async ({link,signal,providerContext,isDownload}: {link: string;signal?: AbortSignal;providerContext: ProviderContext;isDownload?:boolean}): Promise<Stream[]> => {
+  const classic=indianFilm(link);
+  if(classic) return indianStreams(classic,providerContext,signal,isDownload);
   if(isOfficialWatch(link)) return officialStreams(link,providerContext,signal,isDownload);
   const starter=await seedStreams(link,providerContext,signal,isDownload);
   if(starter) return starter;

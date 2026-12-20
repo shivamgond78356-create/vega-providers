@@ -48,3 +48,18 @@ All four starter film IDs and existing saved links remain unchanged. For the fou
 - https://github.com/THEOplayer/samples-android-sdk/blob/master/common/src/main/java/com/theoplayer/sample/common/SourceManager.kt
 - https://optiview.dolby.com/docs/theoplayer/how-to-guides/web/cast/chromecast/how-to-configure-to-a-different-stream/
 - https://orange.blender.org/download/
+
+## v1.4 — Indian classic films
+Home gains **Hindi classic movies (India)** (7 films) and **South classic movies (India)** (9 Tamil/Telugu films). These are curated historical archival copies, not new releases or Hindi-dubbed versions. The selected Wikimedia Commons file pages identify the films as public domain in India. Some may remain copyrighted elsewhere; the provider links to original Wikimedia media without rehosting it, and film details explicitly note the territorial limitation. See each linked file page for credits and license notices.
+
+The provider uses the public MediaWiki TimedMediaHandler video-info API for thumbnails and available transcoded progressive WebM/MP4 or HLS streams, prioritizing lower-data progressive encodes where available. It offers the ordinary Wikimedia original-file redirect if the metadata request fails, and omits files explicitly reported missing by the API. No video pages from other sites are scraped for these films. Results are searchable by title or original language. Existing open films and saved links remain unchanged.
+
+Official references:
+- https://www.mediawiki.org/wiki/Extension:TimedMediaHandler/API
+- https://developer.android.com/media/media3/exoplayer/progressive
+- https://commons.wikimedia.org/wiki/File:Devdas_(1935).webm
+- https://commons.wikimedia.org/wiki/File:Bahen_(1941)_1080p.webm
+- https://commons.wikimedia.org/wiki/File:Parasakthi_(1952,_Krishnan-Panju).webm
+- https://commons.wikimedia.org/wiki/File:Kanyasulkam_(1955).webm
+
+The unit tests use a mock API response; live playback on the user's Android device is not yet confirmed.

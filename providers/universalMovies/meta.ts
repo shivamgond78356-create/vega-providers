@@ -1,7 +1,10 @@
 import type { Info, ProviderContext } from "../types";
 import { items, safeUrl, titleFor } from "./common";
 import { seedInfo, isOfficialWatch, officialInfo } from "./openFilms";
+import { indianFilm, indianInfo } from "./indianFilms";
 export const getMeta = async ({link,providerContext}: {link: string;providerContext: ProviderContext}): Promise<Info> => {
+  const classic=indianFilm(link);
+  if(classic) return indianInfo(classic,providerContext);
   const seed=seedInfo(link);
   if(seed) return seed;
   if(isOfficialWatch(link)) return officialInfo(link,providerContext);

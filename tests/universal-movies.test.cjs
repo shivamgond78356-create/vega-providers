@@ -85,7 +85,7 @@ test('open catalogue merges real starter films and only official released movies
   const saved=await posts.getPosts({filter:'all',providerContext:ctx});
   assert.deepEqual(saved.map(x=>x.title),['My film','Saved page']);
   assert.equal((await posts.getSearchPosts({searchQuery:'spring',providerContext:ctx}))[0].title,'Spring');
-  assert.equal(ctx.calls.length,2,'cache avoids repeated network listing');
+  assert.equal(ctx.calls.filter(x=>x.startsWith(host)).length,2,'cache avoids repeated Blender network listing');
 });
 test('official movie metadata and proper HLS / progressive MP4 streams',async()=>{
   const ctx=mockContext();
@@ -152,4 +152,73 @@ test('Elephants Dream uses official publisher streams first and alternate hosts 
   assert.equal(fallback[0].link,results[2].link);
   const download=await stream.getStream({link:google,providerContext:offline,isDownload:true});
   assert.equal(download[0].type,'mp4');
+});
+
+
+const wiki='https://commons.wikimedia.org';
+const upload='https://upload.wikimedia.org';
+const wikiLink=f=>wiki+'/wiki/File:'+encodeURIComponent(f.replace(/ /g,'_'));
+const sampleFile='Devdas (1935).webm';
+const sampleInfo={
+  title:'File:'+sampleFile,
+  videoinfo:[{url:upload+'/wikipedia/commons/example/Devdas.webm',height:240,thumburl:upload+'/wikipedia/commons/thumb/Devdas.jpg',derivatives:[
+    {src:upload+'/transcoded/Devdas.720p.webm',type:'video/webm',height:720},
+    {src:upload+'/transcoded/Devdas.480p.webm',type:'video/webm',height:480},
+    {src:upload+'/transcoded/Devdas.360p.webm',type:'video/webm',height:360},
+    {src:upload+'/transcoded/Devdas.m3u8',type:'application/vnd.apple.mpegurl',height:720},
+    {src:upload+'/transcoded/audio.mp4',type:'audio/mp4',height:0},
+    {src:'https://example.com/untrusted.webm',type:'video/webm',height:480}
+  ]}]
+};
+function wikiContext(){
+  const cache=new Map(),calls=[];
+  return {calls,kvStore:{get:async k=>cache.get(k),set:async(k,v)=>cache.set(k,v)},axios:{get:async url=>{
+    calls.push(url);
+    if(url.startsWith(wiki+'/w/api.php?')) return {data:{query:{pages:[sampleInfo]}}};
+    throw Error('offline');
+  }}};
+}
+test('Indian classic catalogue has 7 Hindi and 9 South titles with working search and original languages',async()=>{
+  const ctx=wikiContext();
+  const hindi=await posts.getPosts({filter:'hindi',providerContext:ctx});
+  const south=await posts.getPosts({filter:'south',providerContext:ctx});
+  assert.equal(hindi.length,7);
+  assert.equal(south.length,9);
+  assert.ok(hindi.every(x=>x.tag==='Hindi'));
+  assert.ok(south.every(x=>['Tamil','Telugu'].includes(x.tag)));
+  assert.equal(hindi[0].title,'Devdas (1935)');
+  assert.equal(hindi[0].image,sampleInfo.videoinfo[0].thumburl);
+  assert.equal((await posts.getSearchPosts({searchQuery:'telugu',providerContext:ctx})).filter(x=>x.tag==='Telugu').length,4);
+  assert.equal((await posts.getSearchPosts({searchQuery:'devdas',providerContext:ctx}))[0].link,wikiLink(sampleFile));
+  assert.equal(ctx.calls.filter(x=>x.startsWith(wiki)).length,1,'one cached Wikimedia batch request');
+});
+test('Indian movie metadata provides file credits and region info; actual API WebM/HLS links and fallback',async()=>{
+  const ctx=wikiContext();
+  const link=wikiLink(sampleFile);
+  const m=await meta.getMeta({link,providerContext:ctx});
+  assert.equal(m.title,'Devdas (1935)');
+  assert.equal(m.poster,sampleInfo.videoinfo[0].thumburl);
+  assert.match(m.synopsis,/public domain in India/);
+  assert.equal(m.webUrl,link);
+  assert.equal(m.linkList[0].directLinks[0].link,link);
+  const res=await stream.getStream({link,providerContext:ctx});
+  assert.equal(res.length,6);
+  assert.equal(res[0].quality,'480');
+  assert.equal(res[0].type,'webm');
+  assert.ok(res.some(x=>x.type==='m3u8'));
+  assert.ok(!res.some(x=>x.link.includes('example.com')||x.link.includes('audio.mp4')));
+  assert.ok(res.at(-1).link.startsWith(wiki+'/wiki/Special:Redirect/file/'));
+  assert.ok((await stream.getStream({link,providerContext:ctx,isDownload:true})).every(s=>s.type!=='m3u8'));
+});
+test('Wikimedia outage retains curated catalogue and uses the official file redirect; removed files not offered',async()=>{
+  const offline={kvStore:{get:async()=>undefined},axios:{get:async()=>{throw Error('offline')}}};
+  const a=await posts.getPosts({filter:'hindi',providerContext:offline});
+  assert.equal(a.length,7);
+  const fallback=await stream.getStream({link:a[0].link,providerContext:offline});
+  assert.equal(fallback.length,1);
+  assert.equal(fallback[0].type,'webm');
+  assert.ok(fallback[0].link.startsWith(wiki+'/wiki/Special:Redirect/file/'));
+  const removed={kvStore:{get:async()=>undefined},axios:{get:async()=>({data:{query:{pages:[{title:'File:'+sampleFile,missing:true}]}}})}};
+  assert.equal((await posts.getPosts({filter:'hindi',providerContext:removed})).length,6);
+  assert.deepEqual(await stream.getStream({link:wikiLink(sampleFile),providerContext:removed}),[]);
 });
