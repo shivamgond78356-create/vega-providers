@@ -30,3 +30,15 @@ Provider template: https://github.com/vega-org/providers-template
 
 ## v1.1
 The user-supplied website is prefilled in the separate Added website field, which supports editing or clearing without losing existing saved links. It is a saved link, not a site-specific catalog or playback integration.
+
+## v1.2 — Free open movies
+The first Home section, **Free open movies**, starts with four Blender Foundation movies (Big Buck Bunny, Elephants Dream, Sintel and Tears of Steel) and their public sample thumbnails/MP4 streams. It also uses Blender's official PeerTube API to discover additional released open movies, with official thumbnails, film information and publicly supplied HLS/progressive MP4 streams. Search includes open films plus your saved links. The official movie channel is discovered from the publicly published WING IT! video and verified against the Blender account. The catalog deliberately filters out production diaries, trailers and unrelated videos. If the API is down or blocked the four starter movies remain available. All original saved links and settings keys are preserved under **My movie links**; adding a site URL still does not turn it into a streaming catalog.
+
+Attribution: Blender Foundation / Blender Studio, Creative Commons open film releases. Refer to the official project pages for specific film credits and licensing; no films or images are copied into this repository. Images are remote thumbnails, not necessarily portrait posters.
+- https://studio.blender.org/films/
+- https://studio.blender.org/remixing/
+- https://video.blender.org/w/pkDDcE7HiLU3UTGmRV1nJG
+- https://docs.joinpeertube.org/api-rest-reference/api/operations/getvideos.html
+- https://github.com/vega-org/providers-template
+
+Published modules are compatible with the existing Vega CommonJS layout. The tests exercise catalog, search, metadata, playback resolution, fallback, and failure cases with mocked API responses. Live device playback and availability of remote streams still need to be checked in Vega.

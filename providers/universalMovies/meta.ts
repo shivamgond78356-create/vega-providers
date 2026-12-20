@@ -1,6 +1,10 @@
 import type { Info, ProviderContext } from "../types";
 import { items, safeUrl, titleFor } from "./common";
+import { seedInfo, isOfficialWatch, officialInfo } from "./openFilms";
 export const getMeta = async ({link,providerContext}: {link: string;providerContext: ProviderContext}): Promise<Info> => {
+  const seed=seedInfo(link);
+  if(seed) return seed;
+  if(isOfficialWatch(link)) return officialInfo(link,providerContext);
   const entry=(await items(providerContext)).find(x=>x.link===link);
   const url=safeUrl(link);
   const title=entry?.title || (url?titleFor(url):'Invalid link');

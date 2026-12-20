@@ -1,6 +1,8 @@
 // @vega-provider universalMovies
-// @vega-version 1.1
-exports.getSettingsSchema = async () => [{
+// @vega-version 1.2
+
+                                              
+const getSettingsSchema = async ()                           => [{
   key:'movieLinks',
   type:'text',
   label:'My movie / website links',
@@ -14,3 +16,5 @@ exports.getSettingsSchema = async () => [{
   description:'A saved website link. Clear this field to remove it, or replace it with another URL. Direct playback only where supported.',
   defaultValue:'MultiMovies | https://m1.multimovies.bar/'
 }];
+
+exports.getSettingsSchema=getSettingsSchema;

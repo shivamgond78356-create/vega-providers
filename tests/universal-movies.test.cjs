@@ -35,3 +35,90 @@ test('new website is visible for existing and new users, and can be removed',asy
  assert.equal((await posts.getPosts({providerContext:cleared})).length,1);
  const fields=await settings.getSettingsSchema();assert.equal(fields[1].key,'addedWebsite');
 });
+
+const catalog=require(dir+'catalog.js');
+const host='https://video.blender.org';
+const openVideo=(name,uuid,extra={})=>({
+  name,uuid,isLocal:true,isLive:false,privacy:{id:1},
+  channel:{name:'blender_open_movies',displayName:'Blender Open Movies'},
+  account:{name:'blender',host:'video.blender.org'},
+  thumbnailPath:'/lazy-static/thumbnails/'+uuid+'.jpg',
+  previewPath:'/lazy-static/previews/'+uuid+'.jpg',
+  description:'Open film',
+  streamingPlaylists:[{playlistUrl:host+'/object-storage/hls/'+uuid+'-master.m3u8',files:[{fileUrl:host+'/fragmented.mp4'}]}],
+  files:[{fileUrl:host+'/object-storage/video/'+uuid+'.mp4',resolution:{id:720}}],
+  ...extra
+});
+const wing=openVideo('WING IT! - Blender Open Movie','11111111-1111-4111-8111-111111111111');
+const spring=openVideo('Spring - Blender Open Movie','22222222-2222-4222-8222-222222222222');
+function mockContext() {
+  const store=new Map([['movieLinks','My film | https://example.com/a.mp4'],['addedWebsite','Saved page | https://example.com/watch']]);
+  const calls=[];
+  return {
+    calls,
+    kvStore:{get:async key=>store.get(key),set:async(key,value)=>store.set(key,value)},
+    axios:{get:async url=>{
+      calls.push(url);
+      if(url.endsWith('/videos/pkDDcE7HiLU3UTGmRV1nJG')) return {data:wing};
+      if(url.includes('/video-channels/')&&url.includes('/videos?')) return {data:{data:[
+        wing,spring,
+        openVideo('Making of Spring','33333333-3333-4333-8333-333333333333'),
+        openVideo('Spring Trailer','44444444-4444-4444-8444-444444444444'),
+        openVideo('Spring','55555555-5555-4555-8555-555555555555',{account:{name:'other',host:'video.blender.org'}}),
+        openVideo('Charge','66666666-6666-4666-8666-666666666666',{privacy:{id:2}}),
+      ]}};
+      if(url.endsWith(wing.uuid)) return {data:wing};
+      if(url.endsWith(spring.uuid)) return {data:spring};
+      throw Error('unavailable');
+    }}
+  };
+}
+test('open catalogue merges real starter films and only official released movies; saved links remain separate',async()=>{
+  const ctx=mockContext();
+  assert.equal(catalog.catalog[0].filter,'open');
+  const data=await posts.getPosts({filter:'open',providerContext:ctx});
+  assert.equal(data.length,6);
+  assert.equal(data[0].title,'Big Buck Bunny');
+  assert.ok(data.every(x=>x.image.startsWith('https://')));
+  assert.ok(data.some(x=>x.title==='Wing It!'));
+  assert.ok(!data.some(x=>x.title==='Charge'));
+  const saved=await posts.getPosts({filter:'all',providerContext:ctx});
+  assert.deepEqual(saved.map(x=>x.title),['My film','Saved page']);
+  assert.equal((await posts.getSearchPosts({searchQuery:'spring',providerContext:ctx}))[0].title,'Spring');
+  assert.equal(ctx.calls.length,2,'cache avoids repeated network listing');
+});
+test('official movie metadata and proper HLS / progressive MP4 streams',async()=>{
+  const ctx=mockContext();
+  const link=host+'/w/'+wing.uuid;
+  const detail=await meta.getMeta({link,providerContext:ctx});
+  assert.equal(detail.title,'Wing It!');
+  assert.ok(detail.image.includes('/previews/'));
+  assert.equal(detail.linkList[0].directLinks[0].link,link);
+  const res=await stream.getStream({link,providerContext:ctx});
+  assert.equal(res.length,2);
+  assert.equal(res[0].type,'m3u8');
+  assert.equal(res[1].quality,'720');
+  assert.ok(!res.some(x=>x.link.includes('fragmented')));
+  assert.equal((await stream.getStream({link,providerContext:ctx,isDownload:true}))[0].type,'mp4');
+});
+test('offline starter catalogue, direct test stream, and graceful API failure',async()=>{
+  const ctx={kvStore:{get:async()=>undefined},axios:{get:async()=>{throw Error('offline')}}};
+  const data=await posts.getPosts({filter:'open',providerContext:ctx});
+  assert.equal(data.length,4);
+  for(const p of data){
+    const detail=await meta.getMeta({link:p.link,providerContext:ctx});
+    assert.equal(detail.title,p.title);
+    assert.equal(detail.poster,p.image);
+    assert.match(detail.synopsis,/Blender Foundation/);
+    assert.equal((await stream.getStream({link:p.link,providerContext:ctx}))[0].type,'mp4');
+  }
+  assert.deepEqual(await stream.getStream({link:host+'/w/'+wing.uuid,providerContext:ctx}),[]);
+});
+test('reject private, unrelated and off-domain playback from purported official API',async()=>{
+  const link=host+'/w/'+wing.uuid;
+  let v={...wing,privacy:{id:3}};
+  const ctx={axios:{get:async()=>({data:v})}};
+  assert.deepEqual(await stream.getStream({link,providerContext:ctx}),[]);
+  v={...wing,streamingPlaylists:[{playlistUrl:'https://example.org/bad.m3u8'}],files:[{fileUrl:'https://example.org/bad.mp4'}]};
+  assert.deepEqual(await stream.getStream({link,providerContext:ctx}),[]);
+});

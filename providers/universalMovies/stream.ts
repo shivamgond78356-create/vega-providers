@@ -1,6 +1,8 @@
 import type { Stream, ProviderContext } from "../types";
 import { safeUrl, fileType } from "./common";
-export const getStream = async ({link,signal,providerContext}: {link: string;signal?: AbortSignal;providerContext: ProviderContext}): Promise<Stream[]> => {
+import { isOfficialWatch, officialStreams } from "./openFilms";
+export const getStream = async ({link,signal,providerContext,isDownload}: {link: string;signal?: AbortSignal;providerContext: ProviderContext;isDownload?:boolean}): Promise<Stream[]> => {
+  if(isOfficialWatch(link)) return officialStreams(link,providerContext,signal,isDownload);
   const url=safeUrl(link);
   if (!url) return [];
   const out: Stream[]=[];
