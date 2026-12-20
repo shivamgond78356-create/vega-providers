@@ -110,7 +110,9 @@ test('offline starter catalogue, direct test stream, and graceful API failure',a
     assert.equal(detail.title,p.title);
     assert.equal(detail.poster,p.image);
     assert.match(detail.synopsis,/Blender Foundation/);
-    assert.equal((await stream.getStream({link:p.link,providerContext:ctx}))[0].type,'mp4');
+    const streams=await stream.getStream({link:p.link,providerContext:ctx});
+    assert.equal(streams[0].type,'m3u8');
+    assert.ok(streams.some(x=>x.type==='mp4'));
   }
   assert.deepEqual(await stream.getStream({link:host+'/w/'+wing.uuid,providerContext:ctx}),[]);
 });
@@ -121,4 +123,33 @@ test('reject private, unrelated and off-domain playback from purported official 
   assert.deepEqual(await stream.getStream({link,providerContext:ctx}),[]);
   v={...wing,streamingPlaylists:[{playlistUrl:'https://example.org/bad.m3u8'}],files:[{fileUrl:'https://example.org/bad.mp4'}]};
   assert.deepEqual(await stream.getStream({link,providerContext:ctx}),[]);
+});
+
+test('Elephants Dream uses official publisher streams first and alternate hosts when a legacy Google URL fails',async()=>{
+  const ctx=mockContext();
+  const elephant=openVideo('Elephants Dream','77777777-7777-4777-8777-777777777777');
+  const oldGet=ctx.axios.get;
+  ctx.axios.get=async url=>{
+    if(url.includes('/video-channels/')) {
+      const response=await oldGet(url);
+      response.data.data.push(elephant);
+      return response;
+    }
+    if(url.endsWith(elephant.uuid)) return {data:elephant};
+    return oldGet(url);
+  };
+  const google='https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4';
+  const results=await stream.getStream({link:google,providerContext:ctx});
+  assert.equal(results.length,5);
+  assert.ok(results[0].link.startsWith(host));
+  assert.ok(results[1].link.startsWith(host));
+  assert.equal(results[2].link,'https://cdn.theoplayer.com/video/elephants-dream/playlist.m3u8');
+  assert.ok(results[3].link.startsWith('https://archive.org/'));
+  assert.equal(results[4].link,google);
+  const offline={kvStore:{get:async()=>undefined},axios:{get:async()=>{throw Error('offline')}}};
+  const fallback=await stream.getStream({link:google,providerContext:offline});
+  assert.equal(fallback.length,3);
+  assert.equal(fallback[0].link,results[2].link);
+  const download=await stream.getStream({link:google,providerContext:offline,isDownload:true});
+  assert.equal(download[0].type,'mp4');
 });

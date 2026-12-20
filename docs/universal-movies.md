@@ -42,3 +42,9 @@ Attribution: Blender Foundation / Blender Studio, Creative Commons open film rel
 - https://github.com/vega-org/providers-template
 
 Published modules are compatible with the existing Vega CommonJS layout. The tests exercise catalog, search, metadata, playback resolution, fallback, and failure cases with mocked API responses. Live device playback and availability of remote streams still need to be checked in Vega.
+
+## v1.3 — Starter-film playback alternatives
+All four starter film IDs and existing saved links remain unchanged. For the four starter films, playback now first resolves the corresponding verified official Blender channel video where available. The provider then supplies a separate public unencrypted HLS demo from THEOplayer and the original Google sample MP4 as alternative servers. Elephants Dream additionally offers a public Internet Archive MP4. Official thumbnails are preferred whenever the channel provides them. This addresses a user-reported unexpected HTTP response from the Google sample URL, without claiming the alternate servers will work on every network. Streaming links are not checked for live playback by the unit tests.
+- https://github.com/THEOplayer/samples-android-sdk/blob/master/common/src/main/java/com/theoplayer/sample/common/SourceManager.kt
+- https://optiview.dolby.com/docs/theoplayer/how-to-guides/web/cast/chromecast/how-to-configure-to-a-different-stream/
+- https://orange.blender.org/download/

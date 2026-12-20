@@ -1,5 +1,5 @@
 // @vega-provider universalMovies
-// @vega-version 1.2
+// @vega-version 1.3
 
                                         
 const catalog            = [

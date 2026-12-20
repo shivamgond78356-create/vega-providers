@@ -4,6 +4,14 @@ import { safeUrl, fileType } from "./common";
 const HOST = 'https://video.blender.org';
 const API = HOST + '/api/v1';
 const GOOGLE = 'https://storage.googleapis.com/gtv-videos-bucket/sample/';
+// These unencrypted HLS alternatives are published in THEOplayer's own public
+// Android SDK examples / Dolby documentation, featuring the same open films.
+const DEMO_HLS: Record<string,string> = {
+  'Big Buck Bunny':'https://cdn.theoplayer.com/video/big_buck_bunny/big_buck_bunny_metadata.m3u8',
+  'Elephants Dream':'https://cdn.theoplayer.com/video/elephants-dream/playlist.m3u8',
+  'Sintel':'https://cdn.theoplayer.com/video/sintel/nosubs.m3u8',
+  'Tears of Steel':'https://cdn.theoplayer.com/video/tears_of_steel/index.m3u8'
+};
 const CREDITS = 'Open film by Blender Foundation / Blender Studio. Film and image: Creative Commons attribution; original work, unmodified. See the linked official project for the specific license and credits.';
 const ANCHOR = 'pkDDcE7HiLU3UTGmRV1nJG'; // Official WING IT! video; used to discover its channel.
 const CACHE_KEY = 'openFilmsChannelCacheV12';
@@ -97,7 +105,7 @@ async function channelFilms(ctx: ProviderContext, signal?:AbortSignal): Promise<
 }
 export async function openFilms(ctx:ProviderContext,signal?:AbortSignal): Promise<Post[]> {
   const remote=await channelFilms(ctx,signal);
-  const seeded: Post[]=SEEDS.map(({title,link,image})=>({title,link,image,tag:'Open movie'}));
+  const seeded: Post[]=SEEDS.map(({title,link,image})=>({title,link,image:remote.find(x=>x.title===title)?.image||image,tag:'Open movie'}));
   const names=new Set(seeded.map(x=>x.title));
   return [...seeded,...remote.filter(x=>!names.has(x.title))];
 }
@@ -139,4 +147,23 @@ export async function officialStreams(link:string,ctx:ProviderContext,signal?:Ab
   for(const f of Array.isArray(v.files)?v.files:[]) add(f.fileUrl,'mp4',String(f.resolution?.id || 'Auto'),mp4);
   mp4.sort((a,b)=>(Number(b.quality)||0)-(Number(a.quality)||0));
   return isDownload?[...mp4,...hls]:[...hls,...mp4];
+}
+
+// Keep existing catalogue and saved URLs stable, but resolve the corresponding
+// publisher-hosted stream before trying older demo links.
+export async function seedStreams(link:string,ctx:ProviderContext,signal?:AbortSignal,isDownload=false): Promise<Stream[] | undefined> {
+  const seed=SEEDS.find(x=>x.link===link);
+  if(!seed) return undefined;
+  const matching=(await channelFilms(ctx,signal)).find(x=>x.title===seed.title);
+  const official=matching?await officialStreams(matching.link,ctx,signal,isDownload):[];
+  const hls: Stream={server:'THEOplayer open film (HLS)',link:DEMO_HLS[seed.title],type:'m3u8',quality:'Auto'};
+  const direct: Stream={server:'Google sample (MP4)',link:seed.link,type:'mp4',quality:'Auto'};
+  // An additional public copy of the same CC-BY film is available from Archive.org.
+  const archive: Stream[] = seed.title==='Elephants Dream'?[{server:'Internet Archive (MP4)',link:'https://archive.org/download/ElephantsDream/ed_1024_512kb.mp4',type:'mp4',quality:'Auto'}]:[];
+  const fallback=isDownload?[...archive,direct,hls]:[hls,...archive,direct];
+  const seen=new Set<string>();
+  return [...official,...fallback].filter(x=>{
+    if(!x.link||seen.has(x.link)) return false;
+    seen.add(x.link);return true;
+  });
 }
