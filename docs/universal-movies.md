@@ -27,3 +27,6 @@ The checked-in dist files follow the documented Vega provider module layout and 
 
 API documentation: https://vega-app.in/guide/create-provider
 Provider template: https://github.com/vega-org/providers-template
+
+## v1.1
+The user-supplied website is prefilled in the separate Added website field, which supports editing or clearing without losing existing saved links. It is a saved link, not a site-specific catalog or playback integration.

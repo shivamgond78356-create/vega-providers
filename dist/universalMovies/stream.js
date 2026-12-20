@@ -1,6 +1,8 @@
 // @vega-provider universalMovies
-// @vega-version 1.0
+// @vega-version 1.1
 const KEY = 'movieLinks';
+const EXTRA_KEY = 'addedWebsite';
+const EXTRA_DEFAULT = 'MultiMovies | https://m1.multimovies.bar/';
 const DEMO = 'Big Buck Bunny (open movie) | https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
 function safeUrl(value, base) {
   try {
@@ -27,7 +29,8 @@ function fileType(url) {
 }
 async function items(ctx) {
   const raw = await ctx.kvStore.get(KEY);
-  const setting = typeof raw === 'string' ? raw : DEMO;
+  const extra = await ctx.kvStore.get(EXTRA_KEY);
+  const setting = (typeof raw === 'string' ? raw : DEMO) + '\n' + (typeof extra === 'string' ? extra : EXTRA_DEFAULT);
   const result = [];
   const seen = new Set();
   // Split new lines; semicolon followed by whitespace can also delimit entries.
